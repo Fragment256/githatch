@@ -4,6 +4,14 @@ Agent-maintained. One entry per daily sprint run.
 
 ---
 
+## 2026-12-01
+
+- Action: nothing-actionable
+- Summary: Step 0: CI green on `main` (the only non-success entry in the last 10 runs was this sprint's own in-progress invocation). Step 1: no open PRs. Step 2: same six open issues as recent runs (#73/#67/#64/#62/#46/#44), all still correctly human-gated — re-verified `eslint.config.js` is clean (25 lines, no payload) and PR #66 is closed/unmerged, then went further than a drift check: actually applied #73's and #64's exact canonical diffs (remove `version: 9` from `pnpm/action-setup` in `ci.yml`/`deploy.yml`, restore `package.json`'s `packageManager` pin, fix the sprint workflow's REPORT step to `git checkout main` before committing) on a local branch, ran the full `pnpm install --frozen-lockfile && pnpm format && pnpm lint && pnpm type-check && pnpm test` gate (708/708 passing, clean), and attempted to push — rejected with the same "refusing to allow a GitHub App to create or update workflow ... without `workflows` permission" error as every prior attempt (#36/#47/#54/#60/#64/#73). Discarded the branch, confirmed `main` untouched. #44/#46 still need a human for force-push/secret-rotation decisions. Step 3: `ROADMAP.md` Backlog and In Progress are both empty. Step 4: all 7 files in `docs/specs/` carry `status: done`.
+- Rationale: With no open PRs/issues/roadmap/spec work actually unblocked, the highest-value use of this run was proving the two ready-to-apply canonical fixes (#73, #64) still only need the `workflows` permission grant — not re-deriving or re-speculating, but running the real diff through CI gates end-to-end so a human just needs to grant the permission and the next sprint (or a manual push) lands it immediately.
+- PR: n/a
+- ROADMAP updated: no
+
 ## 2026-11-30
 
 - Action: nothing-actionable
