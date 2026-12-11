@@ -6,7 +6,7 @@ Agent instructions: work top-to-bottom in Backlog. Move item to In Progress when
 
 ## In Progress
 
-_(none)_
+- [ ] **Notify via GitHub issue when a generated task run fails** — `claude/sprint-2026-12-11`, 2026-12-11. PR #75.
 
 ---
 
