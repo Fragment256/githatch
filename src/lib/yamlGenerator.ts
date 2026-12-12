@@ -202,6 +202,28 @@ function buildAgentStep(config: TaskConfig, promptYaml: string, allowedTools: st
           prompt: ${promptYaml}`
 }
 
+const RUN_URL =
+  '${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}'
+
+function buildFailureNotifyStep(config: TaskConfig, slug: string): string {
+  const { outputDestination } = config
+  if (outputDestination.type === 'agent_managed') return ''
+
+  const body = `githatch-${slug} failed — see run: ${RUN_URL}`
+  const command =
+    outputDestination.type === 'issue_comment'
+      ? `gh issue comment ${outputDestination.issueNumber} --body "⚠️ ${body}"`
+      : `gh issue create --title "⚠️ githatch-${slug} failed" --body "${body}"`
+
+  return `
+      - name: Notify on failure
+        if: failure()
+        env:
+          GH_TOKEN: \${{ github.token }}
+        run: |
+${indentBlock(command, 10)}`
+}
+
 export function generateWorkflowYaml(config: TaskConfig): string {
   const slug = slugify(config.name)
   const safeName = config.name.replace(/[\r\n]/g, ' ')
@@ -241,6 +263,7 @@ export function generateWorkflowYaml(config: TaskConfig): string {
     : `on:\n  workflow_dispatch:`
 
   const agentStep = buildAgentStep(config, promptYaml, allowedTools)
+  const failureNotifyStep = buildFailureNotifyStep(config, slug)
 
   const modelComment = safeModel ? `\n# githatch:model=${safeModel}` : ''
 
@@ -263,5 +286,6 @@ jobs:
       - uses: actions/checkout@${ACTIONS_CHECKOUT_REF} # v4
 
 ${agentStep}
+${failureNotifyStep}
 `
 }

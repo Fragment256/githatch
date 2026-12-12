@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { parse as parseYaml } from 'yaml'
 import {
   generateWorkflowYaml,
   slugify,
@@ -161,6 +162,56 @@ describe('generateWorkflowYaml — output destinations', () => {
   it('does not include pull-requests permission for non-PR types', () => {
     const yaml = generateWorkflowYaml(baseTask({ type: 'new_issue' }))
     expect(yaml).not.toContain('pull-requests')
+  })
+
+  it('appends a failure notification step that comments on the tracking issue for issue_comment output', () => {
+    const yaml = generateWorkflowYaml(baseTask({ type: 'issue_comment', issueNumber: 42 }))
+    expect(yaml).toContain('if: failure()')
+    expect(yaml).toContain('GH_TOKEN: ${{ github.token }}')
+    expect(yaml).toContain('gh issue comment 42')
+    expect(yaml).toContain(
+      '${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}',
+    )
+  })
+
+  it('appends a failure notification step that creates a new issue for new_issue output', () => {
+    const yaml = generateWorkflowYaml(baseTask({ type: 'new_issue' }))
+    expect(yaml).toContain('if: failure()')
+    expect(yaml).toContain('gh issue create')
+  })
+
+  it('appends a failure notification step that creates a new issue for file output', () => {
+    const yaml = generateWorkflowYaml(baseTask({ type: 'file', filePath: 'reports/weekly.md' }))
+    expect(yaml).toContain('if: failure()')
+    expect(yaml).toContain('gh issue create')
+  })
+
+  it('appends a failure notification step that creates a new issue for pull_request output', () => {
+    const yaml = generateWorkflowYaml(baseTask({ type: 'pull_request' }))
+    expect(yaml).toContain('if: failure()')
+    expect(yaml).toContain('gh issue create')
+  })
+
+  it('does not append a failure notification step for agent_managed output', () => {
+    const yaml = generateWorkflowYaml(baseTask({ type: 'agent_managed' }))
+    expect(yaml).not.toContain('if: failure()')
+  })
+
+  it('includes the task slug in the failure notification title', () => {
+    const yaml = generateWorkflowYaml(baseTask({ type: 'new_issue' }))
+    expect(yaml).toContain('githatch-test-task failed')
+  })
+
+  it.each([
+    { type: 'issue_comment', issueNumber: 42 },
+    { type: 'new_issue' },
+    { type: 'file', filePath: 'reports/weekly.md' },
+    { type: 'pull_request' },
+    { type: 'agent_managed' },
+  ] as const)('produces parseable YAML for the failure notification step ($type)', (output) => {
+    const yaml = generateWorkflowYaml(baseTask(output))
+    const doc = parseYaml(yaml) as { jobs: { run: { steps: unknown[] } } }
+    expect(doc.jobs.run.steps.length).toBeGreaterThan(0)
   })
 
   it('quotes file path in git add instruction when path contains spaces', () => {
