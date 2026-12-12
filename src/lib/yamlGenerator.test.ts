@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { parse as parseYaml } from 'yaml'
 import {
   generateWorkflowYaml,
   slugify,
@@ -199,6 +200,18 @@ describe('generateWorkflowYaml — output destinations', () => {
   it('includes the task slug in the failure notification title', () => {
     const yaml = generateWorkflowYaml(baseTask({ type: 'new_issue' }))
     expect(yaml).toContain('githatch-test-task failed')
+  })
+
+  it.each([
+    { type: 'issue_comment', issueNumber: 42 },
+    { type: 'new_issue' },
+    { type: 'file', filePath: 'reports/weekly.md' },
+    { type: 'pull_request' },
+    { type: 'agent_managed' },
+  ] as const)('produces parseable YAML for the failure notification step ($type)', (output) => {
+    const yaml = generateWorkflowYaml(baseTask(output))
+    const doc = parseYaml(yaml) as { jobs: { run: { steps: unknown[] } } }
+    expect(doc.jobs.run.steps.length).toBeGreaterThan(0)
   })
 
   it('quotes file path in git add instruction when path contains spaces', () => {

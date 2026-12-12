@@ -220,7 +220,8 @@ function buildFailureNotifyStep(config: TaskConfig, slug: string): string {
         if: failure()
         env:
           GH_TOKEN: \${{ github.token }}
-        run: ${command}`
+        run: |
+${indentBlock(command, 10)}`
 }
 
 export function generateWorkflowYaml(config: TaskConfig): string {
