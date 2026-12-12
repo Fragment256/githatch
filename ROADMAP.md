@@ -6,7 +6,7 @@ Agent instructions: work top-to-bottom in Backlog. Move item to In Progress when
 
 ## In Progress
 
-- [ ] **Notify via GitHub issue when a generated task run fails** — `claude/sprint-2026-12-11`, 2026-12-11. PR #75.
+_(none)_
 
 ---
 
@@ -90,3 +90,4 @@ Items deliberately on hold — not prioritised but not abandoned.
 | Fix file output link to use headSha for historical correctness; fix update commit msg        | —   | 2026-09-11 |
 | TaskRow Pause/Resume and Run Now disabled during editLoading; delete onRefresh unconditional | —   | 2026-09-17 |
 | login() catches buildAuthUrl errors; submittingRef resets on fresh preview entry             | —   | 2026-09-17 |
+| Notify via GitHub issue when a generated task run fails                                      | #75 | 2026-12-12 |

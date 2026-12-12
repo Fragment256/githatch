@@ -4,6 +4,14 @@ Agent-maintained. One entry per daily sprint run.
 
 ---
 
+## 2026-12-12
+
+- Action: pr-merged
+- Summary: Step 0: CI green on `main`. Step 1: one open PR, #75 ("notify via GitHub issue when a generated task run fails"), no review yet. Reviewing the diff found a real bug: the new failure-notify step's `run:` value is a plain YAML scalar containing literal "...see run: ${{ ... }}" — the embedded colon-space breaks YAML parsing, so every generated workflow with a non-`agent_managed` output type would fail to parse on GitHub Actions. Verified concretely by feeding the exact generated line through a YAML parser (`mapping values are not allowed here`). Couldn't use `gh pr review --request-changes` (PR author and this session are both `claude[bot]`; GitHub blocks self-review). Fixed directly on the PR branch instead: switched the `run:` step to the same block-scalar (`|`) style already used for `prompt:`, and added a regression test that actually parses the generated YAML with the `yaml` package (new devDependency) — the prior tests only did string-`contains` checks and so never caught this class of bug. Ran `pnpm install --frozen-lockfile && pnpm format && pnpm lint && pnpm type-check && pnpm test` (719/719 green) before pushing; also had to pin local pnpm to v9 via `corepack use pnpm@9` to match CI and avoid unrelated lockfile churn from a newer default pnpm. Commented on the PR explaining the fix and merged it (#75). Step 2: re-checked the six recurring human-gated issues (#73/#67/#64/#62/#46/#44) — all unchanged from prior runs, still blocked on human action (workflows permission grant, secret rotation, or forensic/history decisions an agent shouldn't make unilaterally); PR #66 (the #67 payload carrier) still confirmed `CLOSED`. Step 3: ROADMAP Backlog empty, moved #75's In Progress entry to Done. Step 4: all 7 `docs/specs/` entries still `status: done`. Separately: seeded this project's persistent memory (previously empty despite being referenced as seeded in the 2026-12-10 log entry — apparently didn't persist) with the operating norms, the recurring blocked-issue list, the self-PR-review constraint, the pnpm-version-pinning gotcha, and the yamlGenerator.ts validity pitfall just found, so future runs start faster.
+- Rationale: Per priorities, an open PR with a concrete, verifiable correctness bug outranks re-auditing already-exhausted human-gated issues or re-checking an empty backlog/specs queue — fixing it before merge is cheaper than letting a broken workflow ship and filing a follow-up incident issue later.
+- PR: #75
+- ROADMAP updated: yes
+
 ## 2026-12-10
 
 - Action: nothing-actionable
