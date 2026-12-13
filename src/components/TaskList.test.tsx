@@ -38,6 +38,7 @@ describe('TaskList', () => {
     vi.restoreAllMocks()
     vi.spyOn(workflows, 'getWorkflowRuns').mockResolvedValue(asResult([]))
     vi.spyOn(workflows, 'fetchRunOutput').mockResolvedValue(null)
+    vi.spyOn(workflows, 'fetchFailureNotification').mockResolvedValue(null)
   })
 
   it('shows loading state', () => {
@@ -1450,6 +1451,88 @@ describe('TaskList', () => {
       expect(fetchOutput).not.toHaveBeenCalled()
     })
 
+    it('shows failure notification inline after poll detects a failed run', async () => {
+      vi.spyOn(workflows, 'triggerWorkflow').mockResolvedValue(undefined)
+      const runsMock = vi.spyOn(workflows, 'getWorkflowRuns')
+      runsMock.mockResolvedValue(asResult([]))
+      vi.spyOn(workflows, 'fetchFailureNotification').mockResolvedValue({
+        type: 'issue',
+        title: '⚠️ githatch-daily-standup failed',
+        body: 'githatch-daily-standup failed — see run: https://github.com/testuser/my-repo/actions/runs/999',
+        htmlUrl: 'https://github.com/testuser/my-repo/issues/13',
+        createdAt: new Date().toISOString(),
+      })
+
+      render(<TaskList {...BASE_PROPS} tasks={[TASK]} />)
+      await act(async () => {
+        await Promise.resolve()
+      })
+
+      runsMock.mockResolvedValue(
+        asResult([
+          {
+            id: 999,
+            status: 'completed',
+            conclusion: 'failure',
+            createdAt: new Date().toISOString(),
+            htmlUrl: 'https://github.com/testuser/my-repo/actions/runs/999',
+          },
+        ]),
+      )
+
+      fireEvent.click(screen.getByRole('button', { name: /run now/i }))
+      await waitFor(() => expect(screen.getByText(/^Queued$/i)).toBeInTheDocument())
+
+      await act(async () => {
+        vi.advanceTimersByTime(8000)
+        await Promise.resolve()
+      })
+
+      await waitFor(() => expect(workflows.fetchFailureNotification).toHaveBeenCalledOnce())
+      await waitFor(() =>
+        expect(screen.getByText('⚠️ githatch-daily-standup failed')).toBeInTheDocument(),
+      )
+    })
+
+    it('does not fetch a failure notification for an agent_managed task', async () => {
+      const agentManagedTask: GithatchTask = {
+        ...TASK,
+        outputDestination: { type: 'agent_managed' },
+      }
+      vi.spyOn(workflows, 'triggerWorkflow').mockResolvedValue(undefined)
+      const runsMock = vi.spyOn(workflows, 'getWorkflowRuns')
+      runsMock.mockResolvedValue(asResult([]))
+      const fetchFailure = vi.spyOn(workflows, 'fetchFailureNotification')
+
+      render(<TaskList {...BASE_PROPS} tasks={[agentManagedTask]} />)
+      await act(async () => {
+        await Promise.resolve()
+      })
+
+      runsMock.mockResolvedValue(
+        asResult([
+          {
+            id: 999,
+            status: 'completed',
+            conclusion: 'failure',
+            createdAt: new Date().toISOString(),
+            htmlUrl: 'https://github.com/testuser/my-repo/actions/runs/999',
+          },
+        ]),
+      )
+
+      fireEvent.click(screen.getByRole('button', { name: /run now/i }))
+      await waitFor(() => expect(screen.getByText(/^Queued$/i)).toBeInTheDocument())
+
+      await act(async () => {
+        vi.advanceTimersByTime(8000)
+        await Promise.resolve()
+      })
+
+      await waitFor(() => expect(screen.queryByText(/^Queued$/i)).not.toBeInTheDocument())
+      expect(fetchFailure).not.toHaveBeenCalled()
+    })
+
     it('shows file link inline after poll detects success for file task', async () => {
       const fileTask: GithatchTask = {
         ...TASK,
@@ -1854,6 +1937,69 @@ describe('TaskList', () => {
 
       fireEvent.click(screen.getAllByRole('button', { name: /view output/i })[0])
       await waitFor(() => expect(screen.getByText('Run 1 output')).toBeInTheDocument())
+    })
+  })
+
+  describe('RunHistoryPanel view failure', () => {
+    const FAILED_RUN = [
+      {
+        id: 1,
+        status: 'completed',
+        conclusion: 'failure',
+        createdAt: '2024-01-01T09:00:00Z',
+        htmlUrl: 'https://github.com/testuser/my-repo/actions/runs/1',
+      },
+    ]
+
+    it('shows a View failure button for a failed run and fetches the failure notification', async () => {
+      vi.spyOn(workflows, 'getWorkflowRuns').mockResolvedValue(asResult(FAILED_RUN))
+      vi.spyOn(workflows, 'fetchFailureNotification').mockResolvedValue({
+        type: 'issue',
+        title: '⚠️ githatch-daily-standup failed',
+        body: 'githatch-daily-standup failed — see run: https://github.com/testuser/my-repo/actions/runs/1',
+        htmlUrl: 'https://github.com/testuser/my-repo/issues/13',
+      })
+
+      render(<TaskList {...BASE_PROPS} tasks={[TASK]} />)
+      fireEvent.click(screen.getAllByRole('button', { name: /^history$/i })[0])
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: /view failure/i })).toBeInTheDocument(),
+      )
+
+      fireEvent.click(screen.getByRole('button', { name: /view failure/i }))
+
+      await waitFor(() =>
+        expect(screen.getByText('⚠️ githatch-daily-standup failed')).toBeInTheDocument(),
+      )
+      expect(workflows.fetchFailureNotification).toHaveBeenCalledWith(
+        expect.objectContaining({ outputDestination: TASK.outputDestination }),
+      )
+    })
+
+    it('does not show a View failure button for a failed run on an agent_managed task', async () => {
+      const agentManagedTask: GithatchTask = {
+        ...TASK,
+        outputDestination: { type: 'agent_managed' },
+      }
+      vi.spyOn(workflows, 'getWorkflowRuns').mockResolvedValue(asResult(FAILED_RUN))
+
+      render(<TaskList {...BASE_PROPS} tasks={[agentManagedTask]} />)
+      fireEvent.click(screen.getAllByRole('button', { name: /^history$/i })[0])
+      await waitFor(() => expect(screen.getByText('failure')).toBeInTheDocument())
+
+      expect(screen.queryByRole('button', { name: /view failure/i })).not.toBeInTheDocument()
+    })
+
+    it('does not show a View failure button for a cancelled run', async () => {
+      vi.spyOn(workflows, 'getWorkflowRuns').mockResolvedValue(
+        asResult([{ ...FAILED_RUN[0], conclusion: 'cancelled' }]),
+      )
+
+      render(<TaskList {...BASE_PROPS} tasks={[TASK]} />)
+      fireEvent.click(screen.getAllByRole('button', { name: /^history$/i })[0])
+      await waitFor(() => expect(screen.getByText('cancelled')).toBeInTheDocument())
+
+      expect(screen.queryByRole('button', { name: /view failure/i })).not.toBeInTheDocument()
     })
   })
 

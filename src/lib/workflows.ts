@@ -260,6 +260,66 @@ export async function disableWorkflow(params: WorkflowParams): Promise<void> {
   }
 }
 
+type BotIssueItem = {
+  number: number
+  title: string
+  body: string | null
+  html_url: string
+  created_at: string
+  pull_request?: object
+}
+
+async function findBotIssue(
+  owner: string,
+  repo: string,
+  headers: HeadersInit,
+  since: string,
+  predicate: (item: BotIssueItem) => boolean,
+): Promise<BotIssueItem | undefined> {
+  let url: string | null =
+    `${API}/repos/${owner}/${repo}/issues?creator=github-actions%5Bbot%5D&since=${encodeURIComponent(since)}&per_page=100&sort=created&direction=asc&state=all`
+  let match: BotIssueItem | undefined
+  while (url && !match) {
+    const res: Response = await fetch(url, { headers })
+    if (!res.ok) throw new Error(`GitHub API error ${res.status}`)
+    const items = (await res.json()) as BotIssueItem[]
+    // `since` filters by updated_at, not created_at — exclude pre-existing items that were recently updated
+    match = items.filter((i) => i.created_at >= since).find(predicate)
+    url = match ? null : parseNextUrl(res.headers.get('Link'))
+  }
+  return match
+}
+
+type BotCommentItem = {
+  id: number
+  body: string
+  html_url: string
+  created_at: string
+  user: { login: string } | null
+}
+
+async function findBotComment(
+  owner: string,
+  repo: string,
+  issueNumber: number,
+  headers: HeadersInit,
+  since: string,
+  predicate: (item: BotCommentItem) => boolean,
+): Promise<BotCommentItem | undefined> {
+  let url: string | null =
+    `${API}/repos/${owner}/${repo}/issues/${issueNumber}/comments?since=${encodeURIComponent(since)}&per_page=100&direction=asc`
+  let match: BotCommentItem | undefined
+  while (url && !match) {
+    const res: Response = await fetch(url, { headers })
+    if (!res.ok) throw new Error(`GitHub API error ${res.status}`)
+    const comments = (await res.json()) as BotCommentItem[]
+    // `since` filters by updated_at, not created_at — exclude pre-existing comments recently touched
+    match = comments.filter((c) => c.created_at >= since).find(predicate)
+    url = match ? null : parseNextUrl(res.headers.get('Link'))
+  }
+  return match
+}
+
 export async function fetchRunOutput(params: {
   token: string
   owner: string
@@ -289,25 +349,13 @@ export async function fetchRunOutput(params: {
   }
 
   if (outputDestination.type === 'pull_request') {
-    type IssueItem = {
-      number: number
-      title: string
-      body: string | null
-      html_url: string
-      created_at: string
-      pull_request?: object
-    }
-    let url: string | null =
-      `${API}/repos/${owner}/${repo}/issues?creator=github-actions%5Bbot%5D&since=${encodeURIComponent(run.createdAt)}&per_page=100&sort=created&direction=asc&state=all`
-    let pr: IssueItem | undefined
-    while (url && !pr) {
-      const res: Response = await fetch(url, { headers })
-      if (!res.ok) throw new Error(`GitHub API error ${res.status}`)
-      const items = (await res.json()) as IssueItem[]
-      // `since` filters by updated_at, not created_at — exclude pre-existing items that were recently updated
-      pr = items.filter((i) => i.created_at >= run.createdAt).find((item) => !!item.pull_request)
-      url = pr ? null : parseNextUrl(res.headers.get('Link'))
-    }
+    const pr = await findBotIssue(
+      owner,
+      repo,
+      headers,
+      run.createdAt,
+      (item) => !!item.pull_request,
+    )
     if (!pr) return null
     return {
       type: 'pr',
@@ -319,25 +367,7 @@ export async function fetchRunOutput(params: {
   }
 
   if (outputDestination.type === 'new_issue') {
-    type IssueItem = {
-      number: number
-      title: string
-      body: string | null
-      html_url: string
-      created_at: string
-      pull_request?: object
-    }
-    let url: string | null =
-      `${API}/repos/${owner}/${repo}/issues?creator=github-actions%5Bbot%5D&since=${encodeURIComponent(run.createdAt)}&per_page=100&sort=created&direction=asc&state=all`
-    let issue: IssueItem | undefined
-    while (url && !issue) {
-      const res: Response = await fetch(url, { headers })
-      if (!res.ok) throw new Error(`GitHub API error ${res.status}`)
-      const items = (await res.json()) as IssueItem[]
-      // `since` filters by updated_at, not created_at — exclude pre-existing items that were recently updated
-      issue = items.filter((i) => i.created_at >= run.createdAt).find((i) => !i.pull_request)
-      url = issue ? null : parseNextUrl(res.headers.get('Link'))
-    }
+    const issue = await findBotIssue(owner, repo, headers, run.createdAt, (i) => !i.pull_request)
     if (!issue) return null
     return {
       type: 'issue',
@@ -350,26 +380,14 @@ export async function fetchRunOutput(params: {
 
   if (outputDestination.type === 'issue_comment') {
     const { issueNumber } = outputDestination
-    type CommentItem = {
-      id: number
-      body: string
-      html_url: string
-      created_at: string
-      user: { login: string } | null
-    }
-    let url: string | null =
-      `${API}/repos/${owner}/${repo}/issues/${issueNumber}/comments?since=${encodeURIComponent(run.createdAt)}&per_page=100&direction=asc`
-    let botComment: CommentItem | undefined
-    while (url && !botComment) {
-      const res: Response = await fetch(url, { headers })
-      if (!res.ok) throw new Error(`GitHub API error ${res.status}`)
-      const comments = (await res.json()) as CommentItem[]
-      // `since` filters by updated_at, not created_at — exclude pre-existing comments recently touched
-      botComment = comments
-        .filter((c) => c.created_at >= run.createdAt)
-        .find((c) => c.user?.login === 'github-actions[bot]')
-      url = botComment ? null : parseNextUrl(res.headers.get('Link'))
-    }
+    const botComment = await findBotComment(
+      owner,
+      repo,
+      issueNumber,
+      headers,
+      run.createdAt,
+      (c) => c.user?.login === 'github-actions[bot]',
+    )
     if (!botComment) return null
     return {
       type: 'comment',
@@ -380,6 +398,58 @@ export async function fetchRunOutput(params: {
   }
 
   return null
+}
+
+/**
+ * Looks up the artifact created by the generated workflow's "Notify on failure" step
+ * (`if: failure()` — see yamlGenerator.ts's buildFailureNotifyStep), which always
+ * comments on the tracking issue for `issue_comment` destinations, or opens a plain
+ * issue (titled "⚠️ ...") for every other non-`agent_managed` destination.
+ */
+export async function fetchFailureNotification(params: {
+  token: string
+  owner: string
+  repo: string
+  run: WorkflowRun
+  outputDestination: OutputDestination
+}): Promise<RunOutput | null> {
+  const { token, owner, repo, run, outputDestination } = params
+  if (outputDestination.type === 'agent_managed') return null
+  const headers = authHeaders(token)
+
+  if (outputDestination.type === 'issue_comment') {
+    const comment = await findBotComment(
+      owner,
+      repo,
+      outputDestination.issueNumber,
+      headers,
+      run.createdAt,
+      (c) => c.user?.login === 'github-actions[bot]' && c.body.startsWith('⚠️'),
+    )
+    if (!comment) return null
+    return {
+      type: 'comment',
+      body: comment.body,
+      htmlUrl: comment.html_url,
+      createdAt: comment.created_at,
+    }
+  }
+
+  const issue = await findBotIssue(
+    owner,
+    repo,
+    headers,
+    run.createdAt,
+    (i) => !i.pull_request && i.title.startsWith('⚠️'),
+  )
+  if (!issue) return null
+  return {
+    type: 'issue',
+    title: issue.title,
+    body: issue.body ?? '',
+    htmlUrl: issue.html_url,
+    createdAt: issue.created_at,
+  }
 }
 
 export interface WorkflowRunsResult {

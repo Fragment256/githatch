@@ -9,6 +9,7 @@ import {
   enableWorkflow,
   disableWorkflow,
   fetchRunOutput,
+  fetchFailureNotification,
 } from './workflows'
 import type { WorkflowRun } from './workflows'
 import type { GithatchTask } from './workflows'
@@ -1558,6 +1559,228 @@ describe('fetchRunOutput — HTTP error propagation', () => {
         outputDestination: { type: 'file', filePath: 'reports/weekly.md' },
       }),
     ).rejects.toThrow(/defaultBranch/)
+  })
+})
+
+describe('fetchFailureNotification', () => {
+  beforeEach(() => vi.restoreAllMocks())
+
+  const baseRun: WorkflowRun = {
+    id: 1,
+    status: 'completed',
+    conclusion: 'failure',
+    createdAt: '2024-01-01T09:00:00Z',
+    htmlUrl: 'https://github.com/testuser/my-repo/actions/runs/1',
+  }
+
+  it('returns null for agent_managed without making any request', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+
+    const result = await fetchFailureNotification({
+      token: 'gho_test',
+      owner: 'testuser',
+      repo: 'my-repo',
+      run: baseRun,
+      outputDestination: { type: 'agent_managed' },
+    })
+
+    expect(result).toBeNull()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('returns the bot failure comment for issue_comment output type', async () => {
+    const comments = [
+      {
+        id: 10,
+        body: '⚠️ githatch-daily-standup failed — see run: https://github.com/testuser/my-repo/actions/runs/1',
+        html_url: 'https://github.com/testuser/my-repo/issues/5#issuecomment-10',
+        created_at: '2024-01-01T09:05:00Z',
+        user: { login: 'github-actions[bot]' },
+      },
+      {
+        id: 11,
+        body: 'Unrelated human comment',
+        html_url: 'https://github.com/testuser/my-repo/issues/5#issuecomment-11',
+        created_at: '2024-01-01T09:06:00Z',
+        user: { login: 'human-user' },
+      },
+    ]
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        headers: { get: () => null },
+        json: () => Promise.resolve(comments),
+      }),
+    )
+
+    const result = await fetchFailureNotification({
+      token: 'gho_test',
+      owner: 'testuser',
+      repo: 'my-repo',
+      run: baseRun,
+      outputDestination: { type: 'issue_comment', issueNumber: 5 },
+    })
+
+    expect(result).not.toBeNull()
+    expect(result!.type).toBe('comment')
+    expect(result!.body).toContain('failed — see run:')
+  })
+
+  it('returns null for issue_comment when only a non-failure bot comment exists', async () => {
+    const comments = [
+      {
+        id: 10,
+        body: 'Regular success comment from the agent',
+        html_url: 'https://github.com/testuser/my-repo/issues/5#issuecomment-10',
+        created_at: '2024-01-01T09:05:00Z',
+        user: { login: 'github-actions[bot]' },
+      },
+    ]
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        headers: { get: () => null },
+        json: () => Promise.resolve(comments),
+      }),
+    )
+
+    const result = await fetchFailureNotification({
+      token: 'gho_test',
+      owner: 'testuser',
+      repo: 'my-repo',
+      run: baseRun,
+      outputDestination: { type: 'issue_comment', issueNumber: 5 },
+    })
+
+    expect(result).toBeNull()
+  })
+
+  it.each([{ type: 'new_issue' as const }, { type: 'pull_request' as const }])(
+    'returns the bot failure issue for $type output type, skipping PRs',
+    async ({ type }) => {
+      const items = [
+        {
+          number: 10,
+          title: 'chore: automated PR',
+          body: 'PR body',
+          html_url: 'https://github.com/testuser/my-repo/pull/10',
+          created_at: '2024-01-01T09:04:00Z',
+          pull_request: { url: 'https://api.github.com/repos/testuser/my-repo/pulls/10' },
+        },
+        {
+          number: 11,
+          title: '⚠️ githatch-daily-standup failed',
+          body: 'githatch-daily-standup failed — see run: https://github.com/testuser/my-repo/actions/runs/1',
+          html_url: 'https://github.com/testuser/my-repo/issues/11',
+          created_at: '2024-01-01T09:05:00Z',
+        },
+      ]
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue({
+          ok: true,
+          headers: { get: () => null },
+          json: () => Promise.resolve(items),
+        }),
+      )
+
+      const result = await fetchFailureNotification({
+        token: 'gho_test',
+        owner: 'testuser',
+        repo: 'my-repo',
+        run: baseRun,
+        outputDestination: { type },
+      })
+
+      expect(result).not.toBeNull()
+      expect(result!.type).toBe('issue')
+      expect(result!.title).toBe('⚠️ githatch-daily-standup failed')
+    },
+  )
+
+  it('returns the bot failure issue for file output type', async () => {
+    const issues = [
+      {
+        number: 11,
+        title: '⚠️ githatch-weekly-report failed',
+        body: 'githatch-weekly-report failed — see run: https://github.com/testuser/my-repo/actions/runs/1',
+        html_url: 'https://github.com/testuser/my-repo/issues/11',
+        created_at: '2024-01-01T09:05:00Z',
+      },
+    ]
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        headers: { get: () => null },
+        json: () => Promise.resolve(issues),
+      }),
+    )
+
+    const result = await fetchFailureNotification({
+      token: 'gho_test',
+      owner: 'testuser',
+      repo: 'my-repo',
+      run: baseRun,
+      outputDestination: { type: 'file', filePath: 'reports/weekly.md' },
+    })
+
+    expect(result).not.toBeNull()
+    expect(result!.type).toBe('issue')
+  })
+
+  it('returns null when no matching failure issue is found', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        headers: { get: () => null },
+        json: () => Promise.resolve([]),
+      }),
+    )
+
+    const result = await fetchFailureNotification({
+      token: 'gho_test',
+      owner: 'testuser',
+      repo: 'my-repo',
+      run: baseRun,
+      outputDestination: { type: 'new_issue' },
+    })
+
+    expect(result).toBeNull()
+  })
+
+  it('ignores a non-failure issue created by the bot in the same window', async () => {
+    const issues = [
+      {
+        number: 12,
+        title: 'Weekly report 2024-01-01',
+        body: 'Agent findings',
+        html_url: 'https://github.com/testuser/my-repo/issues/12',
+        created_at: '2024-01-01T09:05:00Z',
+      },
+    ]
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        headers: { get: () => null },
+        json: () => Promise.resolve(issues),
+      }),
+    )
+
+    const result = await fetchFailureNotification({
+      token: 'gho_test',
+      owner: 'testuser',
+      repo: 'my-repo',
+      run: baseRun,
+      outputDestination: { type: 'new_issue' },
+    })
+
+    expect(result).toBeNull()
   })
 })
 
