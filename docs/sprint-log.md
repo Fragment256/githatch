@@ -4,6 +4,14 @@ Agent-maintained. One entry per daily sprint run.
 
 ---
 
+## 2026-12-13
+
+- Action: issues
+- Summary: Step 0 CI green, Step 1 no open PRs, Step 2's six recurring open issues (#73, #67, #64, #62, #46, #44) all remain genuinely human-gated (workflows-permission grant, secret rotation, destructive force-push/forensic decisions) with no new implementable angle — confirmed PR #66 (the #67 payload carrier) is still `CLOSED` and `main`'s `eslint.config.js`/`package.json` are clean. Step 3 ROADMAP backlog empty, Step 4 all 7 specs `status: done`. Delegated a fresh gap scan (not reused from a prior run's notes) which surfaced a real, scoped follow-up to yesterday's PR #75 (failure notifications): the generated workflow's "Notify on failure" step creates a bot-authored issue/comment on failure, but `TaskList.tsx`'s `RunHistoryPanel` only ever showed "View output" for successful runs — a failed run exposed nothing but a raw Actions log link, hiding the very thing #75 just added. Implemented via TDD: `src/lib/workflows.ts` gained `fetchFailureNotification` (plus `findBotIssue`/`findBotComment` helpers factored out of `fetchRunOutput`'s three near-identical blocks, no behavior change — covered by the existing 70 tests, which still pass unmodified), wired into `RunHistoryPanel`'s new "View failure" button and `TaskRow`'s auto-poll-after-trigger flow. Caught and fixed a real scoping bug during implementation (`od` referenced outside the `if` block it was declared in — `tsc --noEmit` catches this at type-check time, vitest's esbuild transform does not) before it reached CI. 732/732 tests passing (719 baseline + 13 new), lint/type-check/format clean. Also caught `corepack use pnpm@9` transiently re-adding `package.json`'s `packageManager` field (the exact #73 gotcha) mid-session; reverted before it touched any commit.
+- Rationale: All six open issues are explicitly scoped to human judgment (permission grants, credential rotation, destructive git history decisions) and the roadmap/specs queues are empty, so per the priorities, a demonstrated UX gap in the project's own just-shipped feature outranks re-auditing already-exhausted blocked issues or manufacturing unrelated test/security scope.
+- PR: #76
+- ROADMAP updated: no
+
 ## 2026-12-12
 
 - Action: pr-merged
