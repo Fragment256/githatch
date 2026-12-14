@@ -8,6 +8,7 @@ import {
   enableWorkflow,
   disableWorkflow,
   fetchRunOutput,
+  fetchFailureNotification,
 } from '@/lib/workflows'
 import type { RunOutput } from '@/lib/workflows'
 import { deleteWorkflowFile } from '@/lib/github'
@@ -195,6 +196,7 @@ function RunHistoryPanel({
     task.outputDestination.type === 'issue_comment' ||
     task.outputDestination.type === 'pull_request' ||
     task.outputDestination.type === 'file'
+  const canViewFailure = task.outputDestination.type !== 'agent_managed'
 
   const handleViewOutput = async (run: WorkflowRun) => {
     if (viewingOutput?.runId === run.id) {
@@ -205,14 +207,23 @@ function RunHistoryPanel({
     setLoadingOutput(run.id)
     setOutputErrors((prev) => ({ ...prev, [run.id]: '' }))
     try {
-      const output = await fetchRunOutput({
-        token,
-        owner,
-        repo,
-        run,
-        outputDestination: task.outputDestination,
-        defaultBranch,
-      })
+      const output =
+        run.conclusion === 'success'
+          ? await fetchRunOutput({
+              token,
+              owner,
+              repo,
+              run,
+              outputDestination: task.outputDestination,
+              defaultBranch,
+            })
+          : await fetchFailureNotification({
+              token,
+              owner,
+              repo,
+              run,
+              outputDestination: task.outputDestination,
+            })
       if (id !== outputRequestId.current) return
       if (!output) {
         setOutputErrors((prev) => ({ ...prev, [run.id]: 'No output found for this run.' }))
@@ -261,6 +272,9 @@ function RunHistoryPanel({
         <ul className="space-y-2">
           {runs.map((run) => {
             const duration = runDuration(run)
+            const isFailure = run.conclusion === 'failure'
+            const canView =
+              run.status === 'completed' && (isFailure ? canViewFailure : canViewOutput)
             return (
               <li key={run.id}>
                 <div className="flex items-center justify-between gap-2">
@@ -269,7 +283,7 @@ function RunHistoryPanel({
                     {new Date(run.createdAt).toLocaleString()}
                     {duration && <> · {duration}</>}
                   </span>
-                  {canViewOutput && run.status === 'completed' && run.conclusion === 'success' && (
+                  {canView && (run.conclusion === 'success' || isFailure) && (
                     <button
                       onClick={() => void handleViewOutput(run)}
                       disabled={loadingOutput === run.id}
@@ -278,8 +292,12 @@ function RunHistoryPanel({
                       {loadingOutput === run.id
                         ? 'Loading…'
                         : viewingOutput?.runId === run.id
-                          ? 'Hide output'
-                          : 'View output'}
+                          ? isFailure
+                            ? 'Hide failure'
+                            : 'Hide output'
+                          : isFailure
+                            ? 'View failure'
+                            : 'View output'}
                     </button>
                   )}
                   <a
@@ -459,8 +477,8 @@ function TaskRow({
           if (run.status === 'completed') {
             clearInterval(id)
             setPolling(false)
+            const od = outputDestRef.current
             if (run.conclusion === 'success') {
-              const od = outputDestRef.current
               if (
                 od.type === 'new_issue' ||
                 od.type === 'issue_comment' ||
@@ -487,6 +505,19 @@ function TaskRow({
                     )
                   })
               }
+            } else if (run.conclusion === 'failure' && od.type !== 'agent_managed') {
+              const outId = ++outputFetchRequestId.current
+              void fetchFailureNotification({ token, owner, repo, run, outputDestination: od })
+                .then((out) => {
+                  if (outId !== outputFetchRequestId.current) return
+                  if (out) setTriggeredOutput(out)
+                })
+                .catch((err: unknown) => {
+                  if (outId !== outputFetchRequestId.current) return
+                  setTriggerError(
+                    err instanceof Error ? err.message : 'Failed to fetch failure notification',
+                  )
+                })
             }
           }
         })
