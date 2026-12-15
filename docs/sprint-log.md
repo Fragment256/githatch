@@ -4,6 +4,14 @@ Agent-maintained. One entry per daily sprint run.
 
 ---
 
+## 2026-12-15
+
+- Action: issues
+- Summary: Step 0 CI green (one in-progress run was this very sprint invocation). Step 1 no open PRs. Step 2's six recurring issues (#73, #67, #64, #62, #46, #44) are all still genuinely human-gated (workflows-permission grant, secret rotation, admin/history decisions) with no new angle after repeated prior audits. Step 3 ROADMAP backlog empty. Step 4 all 7 `docs/specs/` entries `status: done`. Delegated a fresh gap scan, which found that `RunOutputViewer` (`src/components/TaskList.tsx`) derived its header purely from `output.type`, so the failure-notification feature from #75/#76 rendered the exact same "Created issue"/"Posted comment" label as a genuine successful-run deliverable when viewing a failed run — a user could easily mistake the failure alert for the task's real output. Implemented via TDD: threaded an `isFailure` flag from both call sites (`RunHistoryPanel`'s "View failure" button, `TaskRow`'s auto-poll-after-trigger) into `RunOutputViewer`, which now shows "Failure notification"/"Failure comment" for failure alerts. Strengthened the two existing failure-notification tests to assert the new label and added a new test for the `issue_comment`-destination comment case (previously uncovered). Also hit and reverted the known #73 `corepack use pnpm@9` gotcha (re-adds `packageManager` to `package.json`) before committing. 733/733 tests passing, lint/type-check/format clean.
+- Rationale: All six open issues remain explicitly human-gated and the roadmap/specs queues are empty, so per the priorities a concrete, scoped UX gap in the project's own recently-shipped failure-notification feature outranks re-auditing already-exhausted blocked issues or manufacturing unrelated test/security scope.
+- PR: #77
+- ROADMAP updated: no
+
 ## 2026-12-14
 
 - Action: pr-merged
