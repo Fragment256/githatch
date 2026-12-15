@@ -1492,6 +1492,8 @@ describe('TaskList', () => {
       await waitFor(() =>
         expect(screen.getByText('⚠️ githatch-daily-standup failed')).toBeInTheDocument(),
       )
+      expect(screen.getByText('Failure notification')).toBeInTheDocument()
+      expect(screen.queryByText('Created issue')).not.toBeInTheDocument()
     })
 
     it('does not fetch a failure notification for an agent_managed task', async () => {
@@ -1974,6 +1976,34 @@ describe('TaskList', () => {
       expect(workflows.fetchFailureNotification).toHaveBeenCalledWith(
         expect.objectContaining({ outputDestination: TASK.outputDestination }),
       )
+      // Must not read "Created issue" — that's the label for a genuine successful-run deliverable,
+      // and would mislead a user into thinking the failure alert is the task's real output.
+      expect(screen.getByText('Failure notification')).toBeInTheDocument()
+      expect(screen.queryByText('Created issue')).not.toBeInTheDocument()
+    })
+
+    it('labels a failed run on an issue_comment task as a failure comment, not a posted comment', async () => {
+      const commentTask: GithatchTask = {
+        ...TASK,
+        outputDestination: { type: 'issue_comment', issueNumber: 42 },
+      }
+      vi.spyOn(workflows, 'getWorkflowRuns').mockResolvedValue(asResult(FAILED_RUN))
+      vi.spyOn(workflows, 'fetchFailureNotification').mockResolvedValue({
+        type: 'comment',
+        body: '⚠️ githatch-daily-standup failed — see run: https://github.com/testuser/my-repo/actions/runs/1',
+        htmlUrl: 'https://github.com/testuser/my-repo/issues/42#issuecomment-1',
+      })
+
+      render(<TaskList {...BASE_PROPS} tasks={[commentTask]} />)
+      fireEvent.click(screen.getAllByRole('button', { name: /^history$/i })[0])
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: /view failure/i })).toBeInTheDocument(),
+      )
+
+      fireEvent.click(screen.getByRole('button', { name: /view failure/i }))
+
+      await waitFor(() => expect(screen.getByText('Failure comment')).toBeInTheDocument())
+      expect(screen.queryByText('Posted comment')).not.toBeInTheDocument()
     })
 
     it('does not show a View failure button for a failed run on an agent_managed task', async () => {

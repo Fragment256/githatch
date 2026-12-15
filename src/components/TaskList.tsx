@@ -94,9 +94,20 @@ function RunStatus({ run }: { run: WorkflowRun }) {
   )
 }
 
-function RunOutputViewer({ output, onClose }: { output: RunOutput; onClose: () => void }) {
-  const label =
-    output.type === 'issue'
+function RunOutputViewer({
+  output,
+  isFailure,
+  onClose,
+}: {
+  output: RunOutput
+  isFailure?: boolean
+  onClose: () => void
+}) {
+  const label = isFailure
+    ? output.type === 'comment'
+      ? 'Failure comment'
+      : 'Failure notification'
+    : output.type === 'issue'
       ? 'Created issue'
       : output.type === 'comment'
         ? 'Posted comment'
@@ -153,9 +164,11 @@ function RunHistoryPanel({
   const [runs, setRuns] = useState<WorkflowRun[] | null>(null)
   const [loadingRuns, setLoadingRuns] = useState(false)
   const [runsError, setRunsError] = useState<string | null>(null)
-  const [viewingOutput, setViewingOutput] = useState<{ runId: number; output: RunOutput } | null>(
-    null,
-  )
+  const [viewingOutput, setViewingOutput] = useState<{
+    runId: number
+    output: RunOutput
+    isFailure: boolean
+  } | null>(null)
   const [loadingOutput, setLoadingOutput] = useState<number | null>(null)
   const [outputErrors, setOutputErrors] = useState<Record<number, string>>({})
   const outputRequestId = useRef(0)
@@ -204,31 +217,31 @@ function RunHistoryPanel({
       return
     }
     const id = ++outputRequestId.current
+    const isFailure = run.conclusion !== 'success'
     setLoadingOutput(run.id)
     setOutputErrors((prev) => ({ ...prev, [run.id]: '' }))
     try {
-      const output =
-        run.conclusion === 'success'
-          ? await fetchRunOutput({
-              token,
-              owner,
-              repo,
-              run,
-              outputDestination: task.outputDestination,
-              defaultBranch,
-            })
-          : await fetchFailureNotification({
-              token,
-              owner,
-              repo,
-              run,
-              outputDestination: task.outputDestination,
-            })
+      const output = isFailure
+        ? await fetchFailureNotification({
+            token,
+            owner,
+            repo,
+            run,
+            outputDestination: task.outputDestination,
+          })
+        : await fetchRunOutput({
+            token,
+            owner,
+            repo,
+            run,
+            outputDestination: task.outputDestination,
+            defaultBranch,
+          })
       if (id !== outputRequestId.current) return
       if (!output) {
         setOutputErrors((prev) => ({ ...prev, [run.id]: 'No output found for this run.' }))
       } else {
-        setViewingOutput({ runId: run.id, output })
+        setViewingOutput({ runId: run.id, output, isFailure })
       }
     } catch (err) {
       if (id !== outputRequestId.current) return
@@ -315,6 +328,7 @@ function RunHistoryPanel({
                 {viewingOutput?.runId === run.id && (
                   <RunOutputViewer
                     output={viewingOutput.output}
+                    isFailure={viewingOutput.isFailure}
                     onClose={() => setViewingOutput(null)}
                   />
                 )}
@@ -386,7 +400,10 @@ function TaskRow({
   const [lastRun, setLastRun] = useState<WorkflowRun | null>(null)
   const [fetchingLastRun, setFetchingLastRun] = useState(!!task.workflowId)
   const [polling, setPolling] = useState(false)
-  const [triggeredOutput, setTriggeredOutput] = useState<RunOutput | null>(null)
+  const [triggeredOutput, setTriggeredOutput] = useState<{
+    output: RunOutput
+    isFailure: boolean
+  } | null>(null)
   const prevRunIdRef = useRef<number | null>(null)
   // Tracks the latest known run ID from refs only (never stale React state) so
   // handleTrigger can snapshot the correct baseline without a race against re-renders.
@@ -496,7 +513,7 @@ function TaskRow({
                 })
                   .then((out) => {
                     if (outId !== outputFetchRequestId.current) return
-                    if (out) setTriggeredOutput(out)
+                    if (out) setTriggeredOutput({ output: out, isFailure: false })
                   })
                   .catch((err: unknown) => {
                     if (outId !== outputFetchRequestId.current) return
@@ -510,7 +527,7 @@ function TaskRow({
               void fetchFailureNotification({ token, owner, repo, run, outputDestination: od })
                 .then((out) => {
                   if (outId !== outputFetchRequestId.current) return
-                  if (out) setTriggeredOutput(out)
+                  if (out) setTriggeredOutput({ output: out, isFailure: true })
                 })
                 .catch((err: unknown) => {
                   if (outId !== outputFetchRequestId.current) return
@@ -730,7 +747,11 @@ function TaskRow({
       {deleteError && <p className="mt-1 text-xs text-red-600">{deleteError}</p>}
 
       {triggeredOutput && (
-        <RunOutputViewer output={triggeredOutput} onClose={() => setTriggeredOutput(null)} />
+        <RunOutputViewer
+          output={triggeredOutput.output}
+          isFailure={triggeredOutput.isFailure}
+          onClose={() => setTriggeredOutput(null)}
+        />
       )}
 
       {showPrompt && (
