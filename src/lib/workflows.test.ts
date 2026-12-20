@@ -1583,6 +1583,7 @@ describe('fetchFailureNotification', () => {
       repo: 'my-repo',
       run: baseRun,
       outputDestination: { type: 'agent_managed' },
+      slug: 'daily-standup',
     })
 
     expect(result).toBeNull()
@@ -1621,11 +1622,43 @@ describe('fetchFailureNotification', () => {
       repo: 'my-repo',
       run: baseRun,
       outputDestination: { type: 'issue_comment', issueNumber: 5 },
+      slug: 'daily-standup',
     })
 
     expect(result).not.toBeNull()
     expect(result!.type).toBe('comment')
     expect(result!.body).toContain('failed — see run:')
+  })
+
+  it('ignores a bot failure comment for a different task sharing the same tracking issue', async () => {
+    const comments = [
+      {
+        id: 10,
+        body: '⚠️ githatch-other-task failed — see run: https://github.com/testuser/my-repo/actions/runs/1',
+        html_url: 'https://github.com/testuser/my-repo/issues/5#issuecomment-10',
+        created_at: '2024-01-01T09:05:00Z',
+        user: { login: 'github-actions[bot]' },
+      },
+    ]
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        headers: { get: () => null },
+        json: () => Promise.resolve(comments),
+      }),
+    )
+
+    const result = await fetchFailureNotification({
+      token: 'gho_test',
+      owner: 'testuser',
+      repo: 'my-repo',
+      run: baseRun,
+      outputDestination: { type: 'issue_comment', issueNumber: 5 },
+      slug: 'daily-standup',
+    })
+
+    expect(result).toBeNull()
   })
 
   it('returns null for issue_comment when only a non-failure bot comment exists', async () => {
@@ -1693,6 +1726,7 @@ describe('fetchFailureNotification', () => {
         repo: 'my-repo',
         run: baseRun,
         outputDestination: { type },
+        slug: 'daily-standup',
       })
 
       expect(result).not.toBeNull()
@@ -1700,6 +1734,45 @@ describe('fetchFailureNotification', () => {
       expect(result!.title).toBe('⚠️ githatch-daily-standup failed')
     },
   )
+
+  it('does not attribute another task’s failure issue created in the same window', async () => {
+    const issues = [
+      {
+        number: 11,
+        title: '⚠️ githatch-weekly-report failed',
+        body: 'githatch-weekly-report failed — see run: https://github.com/testuser/my-repo/actions/runs/2',
+        html_url: 'https://github.com/testuser/my-repo/issues/11',
+        created_at: '2024-01-01T09:05:00Z',
+      },
+      {
+        number: 12,
+        title: '⚠️ githatch-daily-standup failed',
+        body: 'githatch-daily-standup failed — see run: https://github.com/testuser/my-repo/actions/runs/1',
+        html_url: 'https://github.com/testuser/my-repo/issues/12',
+        created_at: '2024-01-01T09:06:00Z',
+      },
+    ]
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        headers: { get: () => null },
+        json: () => Promise.resolve(issues),
+      }),
+    )
+
+    const result = await fetchFailureNotification({
+      token: 'gho_test',
+      owner: 'testuser',
+      repo: 'my-repo',
+      run: baseRun,
+      outputDestination: { type: 'new_issue' },
+      slug: 'daily-standup',
+    })
+
+    expect(result).not.toBeNull()
+    expect(result!.title).toBe('⚠️ githatch-daily-standup failed')
+  })
 
   it('returns the bot failure issue for file output type', async () => {
     const issues = [
@@ -1726,6 +1799,7 @@ describe('fetchFailureNotification', () => {
       repo: 'my-repo',
       run: baseRun,
       outputDestination: { type: 'file', filePath: 'reports/weekly.md' },
+      slug: 'weekly-report',
     })
 
     expect(result).not.toBeNull()
@@ -1748,6 +1822,7 @@ describe('fetchFailureNotification', () => {
       repo: 'my-repo',
       run: baseRun,
       outputDestination: { type: 'new_issue' },
+      slug: 'daily-standup',
     })
 
     expect(result).toBeNull()
@@ -1778,6 +1853,7 @@ describe('fetchFailureNotification', () => {
       repo: 'my-repo',
       run: baseRun,
       outputDestination: { type: 'new_issue' },
+      slug: 'daily-standup',
     })
 
     expect(result).toBeNull()
