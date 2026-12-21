@@ -412,10 +412,12 @@ export async function fetchFailureNotification(params: {
   repo: string
   run: WorkflowRun
   outputDestination: OutputDestination
+  slug: string
 }): Promise<RunOutput | null> {
-  const { token, owner, repo, run, outputDestination } = params
+  const { token, owner, repo, run, outputDestination, slug } = params
   if (outputDestination.type === 'agent_managed') return null
   const headers = authHeaders(token)
+  const marker = `⚠️ githatch-${slug} failed`
 
   if (outputDestination.type === 'issue_comment') {
     const comment = await findBotComment(
@@ -424,7 +426,7 @@ export async function fetchFailureNotification(params: {
       outputDestination.issueNumber,
       headers,
       run.createdAt,
-      (c) => c.user?.login === 'github-actions[bot]' && c.body.startsWith('⚠️'),
+      (c) => c.user?.login === 'github-actions[bot]' && c.body.startsWith(marker),
     )
     if (!comment) return null
     return {
@@ -440,7 +442,7 @@ export async function fetchFailureNotification(params: {
     repo,
     headers,
     run.createdAt,
-    (i) => !i.pull_request && i.title.startsWith('⚠️'),
+    (i) => !i.pull_request && i.title === marker,
   )
   if (!issue) return null
   return {

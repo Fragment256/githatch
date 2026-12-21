@@ -228,6 +228,7 @@ function RunHistoryPanel({
             repo,
             run,
             outputDestination: task.outputDestination,
+            slug: task.slug,
           })
         : await fetchRunOutput({
             token,
@@ -524,7 +525,14 @@ function TaskRow({
               }
             } else if (run.conclusion === 'failure' && od.type !== 'agent_managed') {
               const outId = ++outputFetchRequestId.current
-              void fetchFailureNotification({ token, owner, repo, run, outputDestination: od })
+              void fetchFailureNotification({
+                token,
+                owner,
+                repo,
+                run,
+                outputDestination: od,
+                slug: task.slug,
+              })
                 .then((out) => {
                   if (outId !== outputFetchRequestId.current) return
                   if (out) setTriggeredOutput({ output: out, isFailure: true })
