@@ -1686,6 +1686,7 @@ describe('fetchFailureNotification', () => {
       repo: 'my-repo',
       run: baseRun,
       outputDestination: { type: 'issue_comment', issueNumber: 5 },
+      slug: 'daily-standup',
     })
 
     expect(result).toBeNull()
