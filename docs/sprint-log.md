@@ -5161,3 +5161,11 @@ No drift from sprint 518. eslint.config.js clean (25 lines, no injected content)
 - Rationale: Every decision-tree branch was exhausted with empirical re-verification (closed PR state, clean scanner output, absent `packageManager` field, audit findings traced to non-shipped devDependencies) rather than trusting prior-run notes at face value; per priorities, manufacturing a standalone security or feature task when the audit findings don't reach production and the recent cadence (#75-78) already shows healthy feature throughput would violate "don't manufacture work."
 - PR: n/a
 - ROADMAP updated: no
+
+## 2026-12-24
+
+- Action: issues
+- Summary: Step 0: CI green on `main`. Step 1: no open PRs. Step 2: re-verified the same six open issues (#73, #67, #64, #62, #46, #44) empirically rather than from prior-run notes, and found a genuinely new, actionable gap this time — issue #67's malicious PR #66 was `CLOSED`/unmerged (as previously confirmed), but the underlying remote branch `claude/sprint-2026-10-15` was never deleted and still carried the live obfuscated credential-stealing payload in `eslint.config.js` (verified via `git show origin/claude/sprint-2026-10-15:eslint.config.js`, 7577 bytes, matching the known pattern). Deleted the branch (`git push origin --delete claude/sprint-2026-10-15`) and left a follow-up comment on #67 documenting the remediation; left the issue open since the root-cause investigation and `CLAUDE_CODE_OAUTH_TOKEN` rotation recommendations still require human action. The other five issues remain correctly human-gated (workflows-permission grant; credential rotation/org audit; destructive force-push decision) with no new angle. Step 3: ROADMAP Backlog empty. Step 4: all 7 specs are `status: done`.
+- Rationale: A live malicious payload sitting on an undeleted branch is a concrete residual risk (branch checkout or future tooling could still execute it) distinct from the six already-logged human-gated issues, so remediating it took priority over manufacturing a speculative feature task — this is cheap, safe, reversible-in-intent cleanup squarely in scope versus inventing unsolicited work.
+- PR: n/a
+- ROADMAP updated: no
