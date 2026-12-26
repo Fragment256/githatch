@@ -76,7 +76,7 @@ export function GettingStarted({
         <Step
           done={tokenDone}
           loading={tokenLoading}
-          label="Claude token configured"
+          label="Agent token configured"
           detail={tokenUnknown ? "Couldn't verify — set it up to be safe" : undefined}
           action={
             !tokenDone && !tokenLoading

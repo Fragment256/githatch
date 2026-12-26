@@ -73,7 +73,7 @@ describe('new templates', () => {
     const t = TEMPLATES.find((t) => t.id === 'weekly-status-digest')!
     const config = templateToConfig(t)
     expect(config.schedule).toBe('0 9 * * 1')
-    expect(config.outputDestination.type).toBe('issue_comment')
+    expect(config.outputDestination).toEqual({ type: 'new_issue' })
     expect(config.prompt.length).toBeGreaterThan(0)
   })
 

@@ -251,6 +251,13 @@ describe('App — view navigation', () => {
     expect(screen.getAllByRole('button', { name: /\+ new task/i }).length).toBeGreaterThan(0)
   })
 
+  it('treats a non-Claude provider secret as a configured agent token', async () => {
+    vi.mocked(github.listRepoSecrets).mockResolvedValueOnce(['OPENAI_API_KEY'])
+    render(<App />, { wrapper })
+    await waitFor(() => expect(screen.queryByText(/checking/i)).not.toBeInTheDocument())
+    expect(screen.queryByRole('button', { name: /set up token/i })).not.toBeInTheDocument()
+  })
+
   it('re-checks secretStatus after SecretsView calls onDone', async () => {
     const listRepoSecrets = vi.mocked(github.listRepoSecrets)
     listRepoSecrets.mockResolvedValueOnce([]).mockResolvedValueOnce(['CLAUDE_CODE_OAUTH_TOKEN'])
