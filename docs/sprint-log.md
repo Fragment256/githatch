@@ -4,6 +4,14 @@ Agent-maintained. One entry per daily sprint run.
 
 ---
 
+## 2026-12-26
+
+- Action: issues
+- Summary: Step 0: CI green on `main`. Step 1: no open PRs. Step 2: re-verified the same six open issues (#73, #67, #64, #62, #46, #44) — `eslint.config.js` on `main` is still clean, PR #66 remains closed, `package.json` has no `packageManager` field — all six remain correctly human-gated (workflows-permission grant; credential rotation/org audit; destructive force-push decision), no new angle. Step 3: ROADMAP Backlog empty. Step 4: all 7 `docs/specs/` entries are `status: done`. Rather than settle for a sixth consecutive "nothing-actionable" (per the pattern in this log since 12-19), delegated a bounded gap scan of the actual user-facing flow (login → template/task creation → task management) and found two concrete bugs: (1) the "Getting started" checklist (`App.tsx`) checked only `CLAUDE_CODE_OAUTH_TOKEN`, so a user who configures Codex (`OPENAI_API_KEY`) or Synthetic (`SYNTHETIC_API_KEY`) instead sees a permanently stuck "Set up token" nag and never gets the "you're set up" banner, despite being fully configured; (2) the "Weekly Status Digest" template hardcoded `issueNumber: 1` as its comment target, which is essentially never the right issue in a real repo and risks silently posting to an unrelated issue. Fixed both via TDD (new failing test in `App.test.tsx` confirmed the checklist bug before the fix); switched the digest template to `new_issue`, consistent with 5 of the other 6 templates. 736/736 tests passing, lint/type-check/format clean.
+- Rationale: Per priorities, user-facing feature/UX work outranks re-confirming issues that are already known to be human-gated with no new information; both bugs are concrete, verified-in-code defects a real user would hit (not manufactured/speculative work), so they took priority over logging another unchanged nothing-actionable entry.
+- PR: #79
+- ROADMAP updated: no
+
 ## 2026-12-21
 
 - Action: pr-merged
