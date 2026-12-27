@@ -58,8 +58,8 @@ export const TEMPLATES: Template[] = [
     defaultTaskName: 'Weekly Status Digest',
     config: {
       schedule: '0 9 * * 1',
-      prompt: `Summarise the last 7 days of activity in this repo. Use \`git log --since='7 days ago'\`, \`gh pr list --state merged --limit 20\`, and \`gh issue list --state closed --limit 20\`. Write a digest with three sections: **Shipped** (merged PRs and closed issues), **In Progress** (open PRs and active issues), and **Notable** (anything that stands out: large diffs, long discussions, recently reopened items). Keep each section to 3–5 bullet points. Be concise and factual.`,
-      outputDestination: { type: 'issue_comment', issueNumber: 1 },
+      prompt: `Summarise the last 7 days of activity in this repo. Use \`git log --since='7 days ago'\`, \`gh pr list --state merged --limit 20\`, and \`gh issue list --state closed --limit 20\`. Write a digest with three sections: **Shipped** (merged PRs and closed issues), **In Progress** (open PRs and active issues), and **Notable** (anything that stands out: large diffs, long discussions, recently reopened items). Keep each section to 3–5 bullet points. Be concise and factual. Title the new issue "Weekly Status Digest — <today's date YYYY-MM-DD>".`,
+      outputDestination: { type: 'new_issue' },
     },
   },
   {

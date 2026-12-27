@@ -20,7 +20,7 @@ describe('GettingStarted', () => {
     render(<GettingStarted {...BASE_PROPS} secretStatus="absent" hasTasks={false} />)
     expect(screen.getByText(/getting started/i)).toBeInTheDocument()
     expect(screen.getByText(/repository selected/i)).toBeInTheDocument()
-    expect(screen.getByText(/claude token configured/i)).toBeInTheDocument()
+    expect(screen.getByText(/agent token configured/i)).toBeInTheDocument()
     expect(screen.getByText(/create your first task/i)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /set up token/i })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /\+ new task/i })).toBeInTheDocument()

@@ -33,6 +33,8 @@ import type { GithatchTask } from '@/lib/workflows'
 
 type View = 'tasks' | 'tools' | 'activity' | 'token-setup' | 'new-task' | 'edit-task' | 'about'
 
+const PROVIDER_SECRET_NAMES = ['CLAUDE_CODE_OAUTH_TOKEN', 'OPENAI_API_KEY', 'SYNTHETIC_API_KEY']
+
 export default function App() {
   const { theme, toggleTheme } = useTheme()
   const { user, loading, error, login, logout, token } = useAuth()
@@ -76,7 +78,7 @@ export default function App() {
     listRepoSecrets({ token, owner, repo })
       .then((names) => {
         if (id !== secretStatusRequestId.current) return
-        setSecretStatus(names.includes('CLAUDE_CODE_OAUTH_TOKEN') ? 'present' : 'absent')
+        setSecretStatus(names.some((n) => PROVIDER_SECRET_NAMES.includes(n)) ? 'present' : 'absent')
       })
       .catch(() => {
         if (id !== secretStatusRequestId.current) return
