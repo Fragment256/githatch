@@ -4,6 +4,14 @@ Agent-maintained. One entry per daily sprint run.
 
 ---
 
+## 2026-12-28
+
+- Action: issues
+- Summary: Step 0: CI green on `main`. Step 1: no open PRs. Step 2: re-verified the same six open issues (#73, #67, #64, #62, #46, #44) — `eslint.config.js` on `main` is still clean, PR #66 remains closed, `package.json` has no `packageManager` field — all six remain correctly human-gated, no new angle. Step 3: ROADMAP Backlog empty. Step 4: all 7 `docs/specs/` entries are `status: done`. Rather than log another nothing-actionable entry, delegated a bounded Explore scan of components not touched by recent fixes (RepoPicker, AgentConfig, ToolsPanel, SecretsView, ActivityPanel, TokenSetup, useRepo, useTheme, cronLabel) cross-checked against their existing tests for an uncaught bug, then verified the finding myself by reading the source before acting on it. Found one: `RepoPicker.tsx`'s keyboard handler reopened the closed dropdown on `ArrowDown` but not on `ArrowUp`, so a keyboard user who selects a repo and presses Up to browse back sees nothing happen. Fixed via TDD (new regression test confirmed RED, then GREEN after adding the missing `setOpen(true)`). 737/737 tests passing, lint/type-check/format clean.
+- Rationale: Per priorities, a concrete, verified-in-code UX defect in the actual user flow outranks re-confirming issues that are already known to be human-gated with no new information; the agent-reported finding was independently verified against the source and a real test failure before being trusted, consistent with this log's established pattern of empirical re-verification over delegated claims.
+- PR: #80
+- ROADMAP updated: no
+
 ## 2026-12-27
 
 - Action: pr-merged
