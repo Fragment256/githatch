@@ -49,6 +49,7 @@ export function RepoPicker({ repos, activeRepo, loading, error, onSelect }: Prop
       }
     } else if (e.key === 'ArrowUp') {
       e.preventDefault()
+      setOpen(true)
       setHighlightedIndex((i) => Math.max(i - 1, 0))
     } else if (e.key === 'Enter') {
       e.preventDefault()
