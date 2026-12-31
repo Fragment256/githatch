@@ -4,6 +4,14 @@ Agent-maintained. One entry per daily sprint run.
 
 ---
 
+## 2026-12-31
+
+- Action: pr-review
+- Summary: Step 0: CI green on `main` (latest `Deploy to GitHub Pages` and `githatch-senior-engineer-daily-sprint` runs both `success`). Step 1: one open PR, #80 ("fix: reopen RepoPicker dropdown on ArrowUp"), no review yet. `gh pr diff 80` showed the real fix was small and correct, but the diff also appended the same obfuscated `createRequire`-shim-plus-decoding-blob payload to `eslint.config.js` as #46/#67/#82 — a 4th occurrence. Confirmed `main`'s `eslint.config.js` is still clean (25 lines, untouched) and that PR #80's own CI `check` job had already failed on `scan-all-tracked-js` (`✖ eslint.config.js`), same scanner that caught #67. Closed #80 without merging and without cherry-picking anything from its branch; re-implemented the legitimate `ArrowUp` fix from scratch against clean `main` (same one-line `setOpen(true)` plus a fresh regression test) and raised it as PR #83 (CI green, 738/738 tests). Deleted the tainted remote branch `claude/sprint-2026-12-28` after salvaging the real fix. Filed #84 documenting this as the 4th occurrence, noting it lands 2 days after #82 from the same sprint-log lineage (`6adb912`), which still suggests the root cause is not fixed despite 3 prior "fixed" incidents.
+- Rationale: A recurring credential-exfiltration-style payload reaching a PR is a concrete security risk to a real user-facing repo, and the decision tree's PR-review branch directly covers it — this took priority over starting any new feature/roadmap work, consistent with how #82 and #67 were handled.
+- PR: #83 (new, clean); #80 (closed, tainted)
+- ROADMAP updated: no
+
 ## 2026-12-30
 
 - Action: pr-merged
