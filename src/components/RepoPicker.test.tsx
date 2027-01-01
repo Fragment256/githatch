@@ -248,6 +248,24 @@ describe('RepoPicker', () => {
     expect(mockOnSelect).not.toHaveBeenCalled()
   })
 
+  it('reopens the dropdown on ArrowUp after it was closed by a selection', () => {
+    render(
+      <RepoPicker
+        repos={repos}
+        activeRepo={repos[0]}
+        loading={false}
+        error={null}
+        onSelect={mockOnSelect}
+      />,
+    )
+    const input = screen.getByRole('combobox')
+    fireEvent.focus(input)
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+    fireEvent.keyDown(input, { key: 'ArrowUp' })
+    expect(screen.getByRole('listbox')).toBeInTheDocument()
+  })
+
   it('has no axe violations', async () => {
     const { container } = render(
       <RepoPicker
